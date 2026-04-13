@@ -484,14 +484,14 @@ const DATOS = {
       { ded: 'T.P. 3+3',       meses: 136.68, pagas: 22.78,  total: 159.46  },
     ],
     evaluaciones: [
-      { cat: 'PROFESOR CONTRATADO DOCTOR',              anual: 1779.60 },
-      { cat: 'PROFESOR PERMANENTE LABORAL',             anual: 1779.60 },
-      { cat: 'PROFESOR COLABORADOR',                    anual: 1506.00 },
-      { cat: 'PROFESOR VISITANTE',                      anual: 1779.60 },
-      { cat: 'PROFESOR AYUDANTE DOCTOR',                anual: 1506.00 },
-      { cat: 'AYUDANTES',                               anual: 1274.88 },
+      { cat: 'PROFESOR CONTRATADO DOCTOR',  anual: 1779.60 },
+      { cat: 'PROFESOR PERMANENTE LABORAL', anual: 1779.60 },
+      { cat: 'PROFESOR COLABORADOR',        anual: 1506.00 },
+      { cat: 'PROFESOR VISITANTE',          anual: 1779.60 },
+      { cat: 'PROFESOR AYUDANTE DOCTOR',    anual: 1506.00 },
+      { cat: 'AYUDANTES',                   anual: 1274.88 },
     ],
-    complemento_adicional: 'Máximo 3.000,00 € (a tiempo completo), en función de méritos académicos o investigadores según baremo aprobado anualmente por el Consejo de Gobierno.'
+    complemento_adicional: 'Cada profesor, en función de méritos académicos o investigadores según un baremo aprobado anualmente por el Consejo de Gobierno puede percibir en concepto de Complemento Adicional un máximo de 3.000,00.- euros (a tiempo completo)'
   }
 };
 
@@ -666,45 +666,69 @@ function setYear(y) {
 }
 
 /* ══════════════════════════════════════════
-   EXPORTACIÓN
+   EXPORTACIÓN — replica estructura del Excel oficial UCM
+   
+   HOW TO UPDATE FOR A NEW YEAR:
+   1. Add the new year's data object to the DATOS constant above
+      (copy the structure of an existing year, update all values)
+   2. The export functions below read directly from DATOS[currentYear],
+      so they will automatically use the new year's data — no changes needed here.
+   3. If the official Excel adds new sections or rows, mirror those changes
+      in buildExportRows() to keep the export faithful to the source.
 ══════════════════════════════════════════ */
 function buildExportRows() {
   const d = DATOS[currentYear];
+
+  // ── Section 1: Title ──
   const rows = [
-    [`Universidad Complutense de Madrid — Retribuciones PDI Laboral ${currentYear}`],
-    [`Fuente: Servicio de Coordinación, Nóminas y Seguros Sociales · Vicegerencia de RRHH`],
-    [`Subida salarial: ${d.subida} · Datos fuente: ${d.fuente_fecha} · Actualización portal: 8 de abril de 2025`],
+    ['Retribuciones PDI Laboral'],
     [],
-    ['TABLA 1: RETRIBUCIONES ANUALES'],
-    ['Categoría', 'Dedicación / Horas lectivas', 'Total anual (€)'],
+    [`RETRIBUCIONES ${currentYear} (subida ${d.subida})`],
+    ['CATEGORIA', null, 'DEDICACIÓN HORAS LECTIVAS', 'TOTAL ANUAL'],
   ];
-  d.salarios.forEach(r => rows.push([r.cat, r.ded, r.anual]));
+
+  // Fill salary rows, repeating category only on first row (as in the original)
+  let lastCat = null;
+  d.salarios.forEach(r => {
+    rows.push([r.cat === lastCat ? null : r.cat, null, r.ded, r.anual]);
+    lastCat = r.cat;
+  });
+
+  // ── Section 2: Trienios ──
   rows.push([]);
-  rows.push(['TABLA 2: ANTIGÜEDAD – IMPORTE DE CADA TRIENIO']);
-  rows.push(['Dedicación', '12 meses (€)', '2 pagas extra (€)', 'Total anual (€)']);
+  rows.push(['ANTIGÜEDAD: IMPORTE DE CADA TRIENIO (Independiente de la categoría docente)']);
+  rows.push([null, '12 MESES', '2 PAGAS EXTRA', 'TOTAL ANUAL']);
   d.trienios.forEach(r => rows.push([r.ded, r.meses, r.pagas, r.total]));
+
+  // ── Section 3: Evaluaciones ──
   rows.push([]);
-  rows.push(['TABLA 3: IMPORTE DE CADA EVALUACIÓN DOCENTE O INVESTIGADORA']);
-  rows.push(['Categoría', 'Importe anual (€)']);
-  d.evaluaciones.forEach(r => rows.push([r.cat, r.anual]));
+  rows.push(['IMPORTE DE CADA EVALUACIÓN DOCENTE O INVESTIGADORA']);
+  d.evaluaciones.forEach(r => rows.push([r.cat, null, null, r.anual]));
+  rows.push([
+    'Cada profesor a tiempo completo puede percibir un máximo de seis evaluaciones docentes y seis evaluaciones investigadoras, ' +
+    'las primeras tras una evaluación de 5 años de docencia y las segundas tras la evaluación de 6 años de actividad investigadora.'
+  ]);
+
+  // ── Section 4: Complemento adicional ──
   rows.push([]);
-  rows.push(['COMPLEMENTO ADICIONAL']);
+  rows.push(['IMPORTE DEL COMPLEMENTO ADICIONAL']);
   rows.push([d.complemento_adicional]);
+
+  // ── Footer ──
+  rows.push([]);
+  rows.push(['Fuente: Vicegerencia de Recursos Humanos']);
+  rows.push([`Fecha de actualización: ${d.fuente_fecha}`]);
+
   return rows;
 }
 
 function exportXLSX() {
   const rows = buildExportRows();
   const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws['!merges'] = [
-    {s:{r:0,c:0},e:{r:0,c:3}},
-    {s:{r:1,c:0},e:{r:1,c:3}},
-    {s:{r:2,c:0},e:{r:2,c:3}},
-  ];
-  ws['!cols'] = [{wch:45},{wch:28},{wch:20},{wch:20}];
+  ws['!cols'] = [{wch: 60}, {wch: 14}, {wch: 28}, {wch: 14}];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, `PDI Laboral ${currentYear}`);
-  XLSX.writeFile(wb, `UCM_Retribuciones_PDI_Laboral_${currentYear}.xlsx`);
+  XLSX.writeFile(wb, `PAG_WEB_Retribuciones_PDI_Laboral_${currentYear}.xlsx`);
 }
 
 function exportCSV() {
@@ -717,7 +741,7 @@ function exportCSV() {
   ).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], {type:'text/csv;charset=utf-8;'}));
-  a.download = `UCM_Retribuciones_PDI_Laboral_${currentYear}.csv`;
+  a.download = `PAG_WEB_Retribuciones_PDI_Laboral_${currentYear}.csv`;
   a.click();
 }
 
